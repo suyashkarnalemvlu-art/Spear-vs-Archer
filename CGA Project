@@ -1,0 +1,165 @@
+import pygame
+import random
+import sys
+
+pygame.init()
+
+# Screen
+WIDTH, HEIGHT = 900, 500
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Spear vs Archer")
+
+clock = pygame.time.Clock()
+
+# Colors
+WHITE = (255, 255, 255)
+BLUE = (0, 100, 255)
+RED = (255, 50, 50)
+BLACK = (0, 0, 0)
+GREEN = (0, 255, 0)
+
+# Fonts
+font = pygame.font.SysFont("Arial", 30)
+big_font = pygame.font.SysFont("Arial", 60)
+
+# Player
+player = pygame.Rect(100, 300, 50, 80)
+player_speed = 6
+player_health = 100
+
+# Enemy
+enemy = pygame.Rect(750, 300, 50, 80)
+enemy_health = 100
+
+# Spear (attack)
+spear = pygame.Rect(player.x + 40, player.y + 30, 80, 10)
+spear_active = False
+
+# Arrows
+arrows = []
+arrow_speed = 8
+arrow_timer = 0
+
+# Game state
+game_over = False
+
+
+def draw_health_bar(x, y, health, color):
+    pygame.draw.rect(screen, BLACK, (x, y, 200, 25))
+    pygame.draw.rect(screen, color, (x, y, 2 * health, 25))
+
+
+def reset_game():
+    global player_health, enemy_health, arrows, game_over
+    player.x, player.y = 100, 300
+    enemy.x, enemy.y = 750, 300
+    player_health = 100
+    enemy_health = 100
+    arrows = []
+    game_over = False
+
+
+while True:
+    screen.fill((210, 180, 140))  # sand background
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            pygame.quit()
+            sys.exit()
+
+        # Restart game
+        if game_over and event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_r:
+                reset_game()
+
+        # Spear attack
+        if event.type == pygame.KEYDOWN and not game_over:
+            if event.key == pygame.K_SPACE:
+                spear_active = True
+
+        if event.type == pygame.KEYUP:
+            if event.key == pygame.K_SPACE:
+                spear_active = False
+
+    keys = pygame.key.get_pressed()
+
+    if not game_over:
+        # Player movement
+        if keys[pygame.K_w] and player.y > 0:
+            player.y -= player_speed
+        if keys[pygame.K_s] and player.y < HEIGHT - player.height:
+            player.y += player_speed
+        if keys[pygame.K_a] and player.x > 0:
+            player.x -= player_speed
+        if keys[pygame.K_d] and player.x < WIDTH - player.width:
+            player.x += player_speed
+
+        # Update spear position
+        spear.x = player.x + 40
+        spear.y = player.y + 35
+
+        # Spear hit enemy
+        if spear_active and spear.colliderect(enemy):
+            enemy_health -= 1
+
+        # Enemy arrow shooting
+        arrow_timer += 1
+        if arrow_timer > 50:
+            arrow_timer = 0
+            arrow = pygame.Rect(enemy.x, enemy.y + 30, 30, 6)
+            arrows.append(arrow)
+
+        # Arrow movement
+        for arrow in arrows[:]:
+            arrow.x -= arrow_speed
+
+            # Arrow hit player
+            if arrow.colliderect(player):
+                player_health -= 10
+                arrows.remove(arrow)
+
+            # Remove if off screen
+            elif arrow.x < 0:
+                arrows.remove(arrow)
+
+        # Check game over
+        if player_health <= 0 or enemy_health <= 0:
+            game_over = True
+
+    # Draw player and enemy
+    pygame.draw.rect(screen, BLUE, player)
+    pygame.draw.rect(screen, RED, enemy)
+
+    # Draw spear attack
+    if spear_active:
+        pygame.draw.rect(screen, BLACK, spear)
+
+    # Draw arrows
+    for arrow in arrows:
+        pygame.draw.rect(screen, BLACK, arrow)
+
+    # Health bars
+    draw_health_bar(30, 20, max(player_health, 0), GREEN)
+    draw_health_bar(WIDTH - 230, 20, max(enemy_health, 0), GREEN)
+
+    # Health text
+    p_text = font.render(f"Player: {player_health}", True, BLACK)
+    e_text = font.render(f"Enemy: {enemy_health}", True, BLACK)
+    screen.blit(p_text, (30, 50))
+    screen.blit(e_text, (WIDTH - 230, 50))
+
+    # Game Over message
+    if game_over:
+        if player_health <= 0:
+            msg = "YOU LOST!"
+        else:
+            msg = "YOU WON!"
+
+        over_text = big_font.render(msg, True, BLACK)
+        restart_text = font.render("Press R to Restart", True, BLACK)
+
+        screen.blit(over_text, (WIDTH // 2 - 160, HEIGHT // 2 - 60))
+        screen.blit(restart_text, (WIDTH // 2 - 140, HEIGHT // 2 + 20))
+
+    pygame.display.update()
+    clock.tick(60)
